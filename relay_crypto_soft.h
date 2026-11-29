@@ -134,7 +134,7 @@ inline bool hmacSha256(const uint8_t *key, size_t keyLen, const uint8_t *data, s
   if (keyLen > 64) {
     Sha256 kh;
     kh.update(key, keyLen);
-    kh.final(k);  
+    kh.final(k);  // 32 bytes, rest stays zero
   } else if (keyLen) {
     memcpy(k, key, keyLen);
   }
@@ -190,7 +190,7 @@ class Aes128 {
       uint8_t t[16];
       for (int c = 0; c < 4; ++c)  
         for (int r = 0; r < 4; ++r) t[4 * c + r] = kSbox[s[4 * ((c + r) & 3) + r]];
-      if (round != 10) {  // MixColumns
+      if (round != 10) {  
         for (int c = 0; c < 4; ++c) {
           const uint8_t a0 = t[4 * c], a1 = t[4 * c + 1], a2 = t[4 * c + 2], a3 = t[4 * c + 3];
           s[4 * c] = static_cast<uint8_t>(xtime(a0) ^ xtime(a1) ^ a1 ^ a2 ^ a3);
@@ -241,6 +241,6 @@ inline bool aes128Ctr(const uint8_t key[16], const uint8_t counterBlock[16], con
   return true;
 }
 
-} 
 }  
-}
+}  
+}  

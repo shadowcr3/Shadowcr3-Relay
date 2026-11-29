@@ -26,17 +26,18 @@ using namespace relay;
 using Ring = SpscRing<int16_t, RING_SIZE>;
 
 static RF24 radio(PIN_NRF_CE, PIN_NRF_CSN);
-static Preferences prefs;     
+static Preferences prefs;    
 static Preferences secPrefs;  
 static Ring txRing;
 static Ring rxRing;
 static TxFramer framer;
 static RxDepacketizer<Ring> depacketizer;
 static Playout<Ring> playout;
-static ToneGen beeper; 
+static ToneGen beeper;  
 static BatteryMonitor battery;
 
-static bool secureReady = false;  
+
+static bool secureReady = false;   
 static bool txEpochOk = false;     
 static Role role = Role::A;
 static SessionKeys sessionKeys;
@@ -52,8 +53,7 @@ enum class Beep : uint8_t { None, Ready, Roger, LowBatt, Critical, VolTick, Deni
 static volatile Beep beepRequest = Beep::None;
 
 static volatile uint8_t volumeLevel = DEFAULT_VOLUME;
-static volatile uint32_t batteryMv = 0;  // written by the audio task, 0 = no reading yet
-
+static volatile uint32_t batteryMv = 0;  
 static TaskHandle_t audioTaskHandle = nullptr;
 static hw_timer_t *sampleTimer = nullptr;
 
@@ -63,6 +63,7 @@ static uint32_t txPackets = 0;
 static uint32_t radioResets = 0;
 static bool rxWasActive = false;
 static bool txExhaustedReported = false;
+
 
 static void IRAM_ATTR onSampleTimer() {
   BaseType_t woken = pdFALSE;
@@ -142,11 +143,11 @@ static void audioTask(void *) {
 
 static void startSampleTimer() {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-  sampleTimer = timerBegin(1000000);  
+  sampleTimer = timerBegin(1000000); 
   timerAttachInterrupt(sampleTimer, &onSampleTimer);
   timerAlarm(sampleTimer, SAMPLE_PERIOD_US, true, 0);
 #else
-  sampleTimer = timerBegin(0, 80, true);  
+  sampleTimer = timerBegin(0, 80, true);  // 80 MHz / 80 = 1 MHz tick
   timerAttachInterrupt(sampleTimer, &onSampleTimer, true);
   timerAlarmWrite(sampleTimer, SAMPLE_PERIOD_US, true);
   timerAlarmEnable(sampleTimer);
@@ -194,25 +195,25 @@ static bool loadSecurity() {
 }
 
 static bool storeKey(const uint8_t *key, Role r) {
-  uint8_t old[KEY_BYTES];
-  const bool same = secPrefs.getBytesLength("mk") == KEY_BYTES &&
-                    secPrefs.getBytes("mk", old, KEY_BYTES) == KEY_BYTES && crypto::ctEqual(old, key, KEY_BYTES) &&
-                    secPrefs.getUChar("role", 255) == static_cast<uint8_t>(r);
-  crypto::secureZero(old, sizeof old);
-  if (!same) {
-    const bool ok = secPrefs.putBytes("mk", key, KEY_BYTES) == KEY_BYTES &&
-                    secPrefs.putUChar("role", static_cast<uint8_t>(r)) == 1 &&
-                    secPrefs.putUShort("epoch", 0) == 2 && secPrefs.putUShort("peerEp", 0) == 2;
-    if (!ok) return false;
+  SessionKeys probe;
+  if (!deriveSessionKeys(key, r, probe)) return false;
+  uint8_t oldFp[4];
+  const bool knownKey = secPrefs.getBytesLength("fp") == sizeof oldFp &&
+                        secPrefs.getBytes("fp", oldFp, sizeof oldFp) == sizeof oldFp &&
+                        crypto::ctEqual(oldFp, probe.fingerprint, sizeof oldFp);
+  bool ok = secPrefs.putBytes("mk", key, KEY_BYTES) == KEY_BYTES &&
+            secPrefs.putUChar("role", static_cast<uint8_t>(r)) == 1;
+  if (ok && !knownKey) {
+    ok = secPrefs.putBytes("fp", probe.fingerprint, sizeof probe.fingerprint) == sizeof probe.fingerprint &&
+         secPrefs.putUShort("epoch", 0) == 2 && secPrefs.putUShort("peerEp", 0) == 2;
   }
-  return loadSecurity();
+  crypto::secureZero(&probe, sizeof probe);
+  return ok && loadSecurity();
 }
 
 static void clearKey() {
   secPrefs.remove("mk");
   secPrefs.remove("role");
-  secPrefs.remove("epoch");
-  secPrefs.remove("peerEp");
   secureReady = false;
   txEpochOk = false;
   crypto::secureZero(&sessionKeys, sizeof sessionKeys);
@@ -234,7 +235,7 @@ static bool generateKey(uint8_t *key) {
 
 static bool initRadio() {
   if (!radio.begin(&SPI) || !radio.isChipConnected()) return false;
-  radio.setAutoAck(false); 
+  radio.setAutoAck(false);  
   radio.disableDynamicPayloads();
   radio.setPayloadSize(PACKET_SIZE);
   radio.setAddressWidth(5);
@@ -284,7 +285,7 @@ static void pumpRx() {
     }
   }
   const bool active = depacketizer.burstActive(millis());
-  if (rxWasActive && !active) beepRequest = Beep::Roger; 
+  if (rxWasActive && !active) beepRequest = Beep::Roger;  
   rxWasActive = active;
 }
 
@@ -300,7 +301,7 @@ static void enterTx() {
 static void enterRx() {
   mode = Mode::Switching;
   delay(1);
-  pumpTx();  
+  pumpTx(); 
   if (secureReady) radio.startListening();
   rxRing.reset();
   depacketizer.reset();
@@ -433,7 +434,7 @@ static void checkRadio(uint32_t now) {
   if (now - last < 2000) return;
   last = now;
   if (!secureReady || mode != Mode::Rx || depacketizer.burstActive(now)) return;
-  if (!radio.isChipConnected()) {  
+  if (!radio.isChipConnected()) { 
     ++radioResets;
     initRadio();
   }
@@ -450,7 +451,7 @@ static void printStatus() {
 static void printStats(uint32_t now) {
   static uint32_t last = 0;
   if (now - last < 2000) return;
-  if (mode == Mode::Rx && depacketizer.burstActive(now)) return; 
+  if (mode == Mode::Rx && depacketizer.burstActive(now)) return;  
   last = now;
   if (!secureReady) {
     Serial.println("NOT PAIRED: radio is off. Use `key set <32 hex> <a|b>` or `key gen` (type `help`).");
@@ -492,7 +493,7 @@ static void handleCommand(const char *line, uint32_t now) {
       break;
     case Command::KeyGen: {
       uint8_t key[KEY_BYTES];
-      mode = Mode::Switching; 
+      mode = Mode::Switching;  
       delay(2);
       const bool have = generateKey(key);
       mode = Mode::Rx;
@@ -516,7 +517,7 @@ static void handleCommand(const char *line, uint32_t now) {
     case Command::KeyClear:
       clearKey();
       initRadio();
-      Serial.println("key wiped. Radio is off until a new key is set.");
+      Serial.println("key wiped. Radio is off until a key is set. After erasing flash always use a NEW key.");
       break;
     case Command::BadArgs:
       Serial.println("bad arguments. usage: key set <32 hex chars> <a|b>");
@@ -577,7 +578,7 @@ void setup() {
   if (volumeLevel > MAX_VOLUME) volumeLevel = DEFAULT_VOLUME;
 
   secPrefs.begin("relaysec", false);
-  loadSecurity();  
+  loadSecurity();
 
   SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, PIN_NRF_CSN);
   if (!initRadio())
@@ -588,7 +589,7 @@ void setup() {
   startSampleTimer();
   if (secureReady) beepRequest = Beep::Ready;
 
-  Serial.printf("Shadowcr3 Relay v3 (secure), crypto backend: %s\n", crypto::kBackendName);
+  Serial.printf("Shadowcr3 Relay v1 (secure), crypto backend: %s\n", crypto::kBackendName);
   printStatus();
   if (!flashEncryptionOn())
     Serial.println("warning: flash encryption is off, so the pairing key can be read out over USB (see SECURITY.md)");

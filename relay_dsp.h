@@ -5,11 +5,12 @@
 #include "relay_config.h"
 
 namespace relay {
+
 class DcBlocker {
  public:
   void seed(int raw12) { dc_ = raw12 << 16; }  
   int process(int raw12) {
-    dc_ += ((raw12 << 16) - dc_) >> 9; 
+    dc_ += ((raw12 << 16) - dc_) >> 9;  
     return (raw12 << 4) - (dc_ >> 12);
   }
 
@@ -94,4 +95,4 @@ class ToneGen {
   bool active_ = false;
 };
 
-}
+}  

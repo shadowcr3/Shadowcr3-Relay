@@ -28,4 +28,4 @@ class BatteryMonitor {
   BatteryLevel level_ = BatteryLevel::Ok;
 };
 
-}
+}  

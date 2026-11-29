@@ -68,7 +68,7 @@ class RxDepacketizer {
       pushPrev = true;
       ++stats.bursts;
     } else if (ctr < next_) {
-      ++stats.resyncs;  
+      ++stats.resyncs; 
     } else {
       const uint64_t gap = ctr - next_;
       if (gap >= 1 && gap <= MAX_CONCEAL_FRAMES) {
@@ -90,9 +90,8 @@ class RxDepacketizer {
     AdpcmState st = adpcmUnpackState(plain);
     int16_t prevPcm[FRAME_SAMPLES];
     int16_t curPcm[FRAME_SAMPLES];
-    adpcmDecodeData(st, plain + ADPCM_STATE_BYTES, prevPcm);                     
+    adpcmDecodeData(st, plain + ADPCM_STATE_BYTES, prevPcm);                       
     adpcmDecodeData(st, plain + ADPCM_STATE_BYTES + FRAME_DATA_BYTES, curPcm);     
-
     for (uint8_t i = 0; i < lost; ++i) pushConcealment(ring);
     stats.concealedFrames += lost;
     if (pushPrev) {
@@ -163,4 +162,4 @@ class Playout {
   uint32_t idle_ = 0;
 };
 
-} 
+}  

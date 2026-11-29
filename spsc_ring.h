@@ -26,14 +26,12 @@ class SpscRing {
     return true;
   }
 
-  
   size_t size() const {
     const uint32_t t = tail_.load(std::memory_order_acquire);
     const uint32_t h = head_.load(std::memory_order_acquire);
     return h - t;
   }
 
-  
   void reset() {
     head_.store(0, std::memory_order_relaxed);
     tail_.store(0, std::memory_order_relaxed);

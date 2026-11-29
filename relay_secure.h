@@ -20,12 +20,12 @@ struct SessionKeys {
   DirKeys tx;              
   DirKeys rx;              
   uint8_t addr[5];         
-  uint8_t fingerprint[4]; 
+  uint8_t fingerprint[4];  
 };
 
 namespace detail {
 
-static const char kSalt[] = "Shadowcr3-Relay-v3";
+static const char kSalt[] = "Shadowcr3-Relay-v1";
 
 inline bool hkdfExpand1(const uint8_t prk[32], const char *label, uint8_t out[32]) {
   uint8_t msg[48];
@@ -46,6 +46,7 @@ inline bool deriveDir(const uint8_t prk[32], Role sender, DirKeys &d) {
 }
 
 }  
+
 inline bool deriveSessionKeys(const uint8_t master[KEY_BYTES], Role role, SessionKeys &k) {
   uint8_t prk[32];
   uint8_t t[32];
@@ -68,7 +69,7 @@ inline bool deriveSessionKeys(const uint8_t master[KEY_BYTES], Role role, Sessio
 namespace detail {
 inline void counterBlock(const uint8_t *hdr, uint8_t block[16]) {
   memset(block, 0, 16);
-  memcpy(block, hdr, SEC_HEADER_BYTES);  
+  memcpy(block, hdr, SEC_HEADER_BYTES); 
 }
 }  
 

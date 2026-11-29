@@ -75,4 +75,4 @@ inline bool aes128Ctr(const uint8_t key[16], const uint8_t counterBlock[16], con
 #endif
 
 }  
-} 
+}  
